@@ -1,6 +1,6 @@
 ---
-name: openclaw-win11-qwen-feishu
-description: Maintain OpenClaw on native Windows 11 with a MiniMax baseline, Qwen Coding Plan backup provider, Feishu integration, local dashboard access, and proxy or TUN software such as v2rayN or sing-box.
+name: lqj-OpenClaw-skill
+description: Master skill for OpenClaw Win11 maintenance, Qwen/Feishu integration, and ECC Heartbeat automated optimization loop. Invoke to manage OpenClaw or run heartbeat.
 ---
 
 # OpenClaw Win11 Maintenance
@@ -88,6 +88,16 @@ Get-NetTCPConnection -LocalPort 18789,18809 -State Listen -ErrorAction SilentlyC
   - `ANTHROPIC_BASE_URL` (set to `https://openrouter.ai/api`)
   - `OPENCLAW_FEISHU_APP_SECRET`
   - `OPENCLAW_GATEWAY_TOKEN`
+
+> **[CRITICAL UPDATE 2026-04-08: The Gateway Startup Crash Bug]**
+> **ISSUE**: If the user switches models in the Control Center (e.g., back to MiniMax or Qwen Coding Plan), the Gateway fails to start and the Dashboard becomes inaccessible.
+> **ROOT CAUSE**: `gateway-start.cmd` was hardcoded to only load `ANTHROPIC_AUTH_TOKEN`. When switching to a model that needs `MINIMAX_API_KEY` or `OPENAI_API_KEY`, the Gateway process boots with empty API keys, fails the model warmup, and crashes.
+> **FIX**: `gateway-start.cmd` **MUST** be updated to load all potential API keys. Add these lines:
+> `call :load_user_env MINIMAX_API_KEY`
+> `call :load_user_env OPENAI_API_KEY`
+> `call :load_user_env MODELSCOPE_API_KEY`
+> Without these, the Control Center's model switching will fatally break the Gateway.
+
 - Prefer these file roles:
   - `gateway-start.cmd`: single source of truth for starting the gateway
   - `gateway-supervisor.cmd`: keepalive loop only
@@ -667,3 +677,28 @@ If something breaks, recover in this order:
 8. Only then re-run an agent test if needed
 
 Do not switch back to Anthropic-compatible Qwen wiring unless there is a new official document proving that route is now preferred.
+
+---
+
+# ECC Heartbeat Integration
+
+This skill is the execution target of the `ecc-heartbeat` skill. When the heartbeat triggers, it executes this skill (`lqj-OpenClaw-skill`).
+
+## Heartbeat Rules
+
+- **Trigger**: Scheduled (every 30 mins) or user request via `ecc-heartbeat`.
+- **On trigger**: Execute the full workflow defined in this skill (confirm environment -> check gateway -> check model -> check Feishu -> fix issues).
+- **Has fix tasks**: Execute fix flow.
+- **No fix tasks**: Use superpower to analyze requirements, evaluate optimizations, discover new directions.
+- **Report rule**: Must report to user via Feishu when there is substantive progress or discovery.
+
+## Heartbeat Flow (when triggered by ecc-heartbeat)
+
+1. Record round start time.
+2. Execute this skill's Workflow (Section 1 at top of this file).
+3. Check gateway health (`http://127.0.0.1:18789/`).
+4. Check control center health (`http://127.0.0.1:18809/`).
+5. Check model status (`openclaw models status --plain`).
+6. Check Feishu channel (`openclaw channels status --probe`).
+7. Fix any issues found following the rules in this skill.
+8. Report via Feishu if substantive progress was made.
